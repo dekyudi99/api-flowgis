@@ -14,11 +14,13 @@ RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.edge.kernel.org/g' /etc/apk/reposit
     postgresql-dev \
     mysql-client \
     gdal \
-    gdal-tools
+    gdal-tools \
+    nginx
 
 RUN docker-php-ext-install -j$(nproc) pdo pdo_mysql pdo_pgsql mbstring gd bcmath zip exif
 
 COPY php-custom.ini /usr/local/etc/php/conf.d/php-custom.ini
+COPY nginx.conf /etc/nginx/http.d/default.conf
 
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
@@ -32,8 +34,9 @@ COPY . .
 
 RUN composer dump-autoload --optimize
 
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache && \
+    mkdir -p /run/nginx
 
 EXPOSE 8000
 
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
+CMD ["sh", "-c", "php-fpm -D && exec nginx -g 'daemon off;'"]
